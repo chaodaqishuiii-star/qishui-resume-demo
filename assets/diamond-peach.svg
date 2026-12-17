@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80" width="80" height="80" fill="none">
+  <defs>
+    <linearGradient id="crown" x2=".4" y2="1">
+      <stop stop-color="#fff7e8"/><stop offset=".52" stop-color="#ffd4b2"/><stop offset="1" stop-color="#ff9986"/>
+    </linearGradient>
+    <linearGradient id="fire" x1=".1" y1="0" x2=".65" y2="1">
+      <stop stop-color="#ff746c"/><stop offset=".49" stop-color="#ff9780"/><stop offset="1" stop-color="#ffd9a9"/>
+    </linearGradient>
+    <linearGradient id="rose" x1=".17" y1=".96" x2=".8" y2="0">
+      <stop stop-color="#ffaf89"/><stop offset=".5" stop-color="#ed5667"/><stop offset="1" stop-color="#ff8e7b"/>
+    </linearGradient>
+    <linearGradient id="glow" x2=".85" y2=".5">
+      <stop stop-color="#fff7e1"/><stop offset="1" stop-color="#ffb9a3"/>
+    </linearGradient>
+    <radialGradient id="light"><stop stop-color="white"/><stop offset="1" stop-color="#fff9df" stop-opacity="0"/></radialGradient>
+    <clipPath id="cut"><path d="M25 12H55Q59 12 61 15L74 30Q77 34 73 38L44 70Q40 74 36 70L7 38Q3 34 6 30L19 15Q21 12 25 12Z"/></clipPath>
+  </defs>
+  <g clip-path="url(#cut)">
+    <path fill="url(#crown)" d="M3 10H77V73H3Z"/>
+    <path fill="url(#rose)" d="M4 34 22 31H58L77 34 40 75Z"/>
+    <path fill="url(#glow)" d="M4 34 22 31 40 75Z"/>
+    <path fill="#ff9a81" d="M4 34 24 44 40 75Z"/>
+    <path fill="#ffd3a3" d="M4 34 12 35 40 75Z"/>
+    <path fill="url(#fire)" d="M22 31H58L40 75Z"/>
+    <path fill="#ffc596" opacity=".65" d="M22 31 40 44 40 74Z"/>
+    <path fill="#ffdbc0" opacity=".64" d="M22 31H58L40 44Z"/>
+    <path fill="#fff3db" opacity=".56" d="M22 31H58L40 34Z"/>
+    <path fill="#ffb393" d="M77 34 58 31 53 43Z"/>
+    <path fill="#ff997c" d="M77 34 65 38 40 75Z"/>
+    <path fill="#ffe6b7" opacity=".7" d="M58 31 55 43 40 75Z"/>
+    <path fill="#ffb797" d="M23 12 40 12 22 31Z"/>
+    <path fill="#fff9eb" d="M4 34 23 12 22 31Z"/>
+    <path fill="#ffceb0" d="M4 34 12 19 23 12Z"/>
+    <path fill="url(#glow)" d="M22 31 40 12 58 31Z"/>
+    <path fill="#ff967c" d="M40 12 57 12 58 31Z"/>
+    <path fill="#ffbf9e" d="M57 12 77 34 58 31Z"/>
+    <path d="M5 34 22 31H58L75 34M22 31 40 12 58 31" stroke="#fff7da" opacity=".75" stroke-width="1.15"/>
+    <path d="M11 28 22 15Q23 14 26 14H50" stroke="white" stroke-width="2.7" stroke-linecap="round"/>
+    <circle cx="23" cy="30" r="14" fill="url(#light)"/>
+    <path fill="white" d="M23 18Q23.8 29.2 35 30Q23.8 31 23 42Q22 31 11 30Q22 29.2 23 18Z"/>
+  </g>
+  <path fill="#ff9c73" d="M68 4Q68.7 11.5 76 12Q68.7 13 68 20Q67.2 13 60 12Q67 11.5 68 4Z"/>
+</svg>

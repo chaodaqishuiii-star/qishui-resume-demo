@@ -11,9 +11,9 @@
   <meta property="og:description" content="找实习或找正职，从产品、研发、算法和运营的 8 份示例简历中选一份，看看怎样改得更贴合岗位。">
   <title>汽水简历 · 专注互联网求职的简历优化工具</title>
   <link rel="icon" href="assets/kitten.jpg">
-  <link rel="stylesheet" href="journey.css?v=7">
-  <link rel="modulepreload" href="cases.js">
-  <script type="module" src="journey.js?v=7"></script>
+  <link rel="stylesheet" href="journey.css?v=8">
+  <link rel="modulepreload" href="cases.js?v=8">
+  <script type="module" src="journey.js?v=8"></script>
 </head>
 <body data-step="home" aria-busy="true">
   <header class="mast">
@@ -43,11 +43,6 @@
           <button data-action="role" data-track="backend">后端研发</button>
           <button data-action="role" data-track="algo">推荐算法</button>
         </div>
-        <div class="entry">
-          <button class="primary" data-action="start" disabled>正在载入案例…</button>
-          <button class="editor-link" data-action="raw">查看原稿</button>
-        </div>
-        <div id="entry-note">使用虚构案例体验，无需注册或上传简历</div>
       </div>
       <section class="showcase" aria-label="简历改写示例">
         <div class="case-head">
@@ -56,14 +51,23 @@
           <i></i><i></i><i></i>
         </div>
         <div id="changes" aria-live="polite" aria-atomic="true"></div>
-        <div class="case-foot"><div id="case-dots" role="group" aria-label="选择示例片段"></div><button data-action="cycle">换一处</button></div>
+        <div class="case-foot">
+          <button data-action="previous">上一处</button>
+          <span id="case-number" aria-live="polite"></span>
+          <button data-action="cycle">下一处</button>
+        </div>
+        <div class="entry">
+          <button class="primary" data-action="start" disabled>正在载入案例…</button>
+          <div id="entry-note">虚构案例 · 无需注册或上传简历</div>
+        </div>
       </section>
-    </div>
     <div role="group" class="tour" aria-label="直接体验改稿步骤">
-      <button data-go="0"><span class="art" aria-hidden="true"><img src="assets/lens.svg" alt=""></span><strong>读懂岗位</strong><span>对照 JD 筛选经历</span></button>
-      <button data-go="1"><span class="art" aria-hidden="true"><img src="assets/pencil.svg" alt=""></span><strong>逐句改写</strong><span>对比原文，挑选改法</span></button>
-      <button data-go="2"><span class="art" aria-hidden="true"><img class="gem" src="assets/diamond-peach.svg" alt=""></span><strong>深度优化</strong><span>用追问补充细节</span></button>
-      <button data-go="3"><span class="art" aria-hidden="true"><img src="assets/plane.svg" alt=""></span><strong>定稿导出</strong><span>编辑并下载 PDF</span></button>
+      <p>快速体验<span>可直接进入任一步</span></p>
+      <button data-go="0"><span class="art" aria-hidden="true"><img src="assets/lens.svg" alt=""></span><strong>岗位对照</strong><span>找到相关经历</span></button>
+      <button data-go="1"><span class="art" aria-hidden="true"><img src="assets/pencil.svg" alt=""></span><strong>修改建议</strong><span>对比前后写法</span></button>
+      <button data-go="2"><span class="art" aria-hidden="true"><img class="gem" src="assets/diamond-peach.svg" alt=""></span><strong>深度优化</strong><span>补充关键细节</span></button>
+      <button data-go="3"><span class="art" aria-hidden="true"><img src="assets/plane.svg" alt=""></span><strong>定稿导出</strong><span>编辑与下载</span></button>
+    </div>
     </div>
   </main>
   <main id="workbench" hidden>

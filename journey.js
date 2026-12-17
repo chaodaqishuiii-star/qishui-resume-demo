@@ -1,4 +1,4 @@
-import {cases} from './cases.js';
+import {cases} from './cases.js?v=8';
 const $ = selector => document.querySelector(selector);
 const safe = text => String(text).replace(/[&<>"']/g,c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 // Keep quantities and short search terms together without changing copy or PDF text.
@@ -25,12 +25,19 @@ const icon = (name,size=18) => `<svg width="${size}" height="${size}" viewBox="0
 const gem = '<img class="gem" src="assets/diamond-peach.svg" width="23" height="23" alt="">';
 const steps = ['岗位对照','修改建议','深度优化','定稿导出'];
 
-const clean = () => ({selected:[true,true,true], extra:[false,false], edits:{}});
+const clean = () => ({selected:[true,true,true], extra:[false,false], edits:{}, pending:{}, versions:[], open:{1:[true,false,false],2:[false,false]}, visited:[]});
 const sessions = new Map();
 let sample,state,started,step,returnStep,headings;
 let focus=-1,original=false,timer,shown=0;
 const key = () => [...state.selected,...state.extra].map(Number).join('');
 const manual = () => state.edits[key()];
+const phone=matchMedia('(max-width:900px)');
+function positionPaper(){
+  const paper=$('#paper');
+  if(phone.matches && $('#inline-paper'))$('#inline-paper').append(paper);
+  else $('#workbench').prepend(paper);
+}
+phone.addEventListener('change',positionPaper);
 const modal = $('#modal');
 const entryNote = $('#entry-note').textContent;
 function caseLink() {
@@ -77,7 +84,7 @@ function passage(i,stage,selection=state) {
 }
 function highlight(i,str,stage) {
   if(i<0 || stage===3) return typeset(str);
-  const marked = step===0 || passage(i,stage)!==passage(i,0);
+  const marked = !$('#workbench').hidden && (step===0 || passage(i,stage)!==passage(i,0));
   if(!marked)return typeset(str);
   return `<mark class="t${i} ${focus===i?'lit':''}">${typeset(str)}</mark>`;
 }
@@ -120,22 +127,27 @@ function target() {
       <button class="match t${i}" aria-expanded="${focus===i}" data-match="${i}">
         <span class="tile">${icon(['search','layers',sample.availability?'calendar':'work'][i],20)}</span>
         <span><strong>${title}</strong><span class="desc">${duty}</span></span>${icon('down',16)}
-        ${focus===i?`<span class="quote">简历原文<br>${passage(i,0)}</span>`:''}
+        ${focus===i?`<span class="quote">简历原文<br>${typeset(passage(i,0))}</span>`:''}
       </button>`).join('')}</div>
     ${actions('查看修改建议')}
     <div class="hint">虚构示例 · 预设改写 · 无需登录</div></div>`;
 }
 
 function choice(i,title,desc,deep=false) {
-  const yes = (deep?state.extra:state.selected)[i];
-  const id = i;
-  return `<section class="choice t${id}">
-    <button data-toggle="${i}" aria-pressed="${yes}">
-      <span class="box">${icon(yes?'check':'plus',16)}</span><span><strong>${title}</strong>
-      <span class="desc">${desc}</span></span></button>
-    <details><summary>${deep?'查看补充前后':'对比原文'}${icon('down',15)}</summary>
-      <p>${typeset(passage(id,deep?1:0))}</p><p>${typeset(revised(id,deep))}</p>
-    </details></section>`;
+  const yes=(deep?state.extra:state.selected)[i];
+  const before=passage(i,deep?1:0);
+  const after=revised(i,deep);
+  const verb=deep?'补充':'采用';
+  return `<section class="choice t${i}">
+    <h3>${i+1}. ${typeset(title)}</h3>
+    <p class="desc">${deep?`<b>${sample.name}的回答${i===shown?' · 首页示例':''}</b>`:''}${typeset(desc)}</p>
+    <details ${state.open[step][i]?'open':''}>
+      <summary>${deep?'对比补充前后':'对比改写前后'}${icon('down',15)}</summary>
+      <p>${typeset(before)}</p><p>${typeset(after)}</p>
+    </details>
+    <button data-toggle="${i}" aria-label="${verb}第 ${i+1} 条${deep?'回答':'建议'}" aria-pressed="${yes}">
+      ${icon(yes?'check':'plus',16)}${yes?'已'+verb:verb+(deep?'回答':'建议')}
+    </button></section>`;
 }
 function revised(id,deep) {
   const selection = {selected:state.selected.slice(),extra:state.extra.slice()};
@@ -144,30 +156,57 @@ function revised(id,deep) {
   return passage(id,deep?2:1,selection);
 }
 function advice() {
-  return `<div class="inside">${heading('免费修改建议','勾选想保留的改法，简历会同步更新。')}
-    <div class="row"><strong>已选 ${state.selected.filter(Boolean).length} / 3</strong><button data-action="all" class="text">${state.selected.every(Boolean)?'取消全选':'全部采用'}</button></div>
+  const count=state.selected.filter(Boolean).length;
+  const extra=state.extra.filter(Boolean).length;
+  return `<div class="inside">${heading('免费修改建议','默认采用全部建议，点「已采用」可恢复原文。')}
+    <div class="row"><strong role="status">已采用 ${count} / 3</strong><button data-action="all" class="text">${count===3?'取消全选':'全部采用'}</button></div>
     ${sample.topics.map((p,i)=>choice(i,p.change,p.why)).join('')}
-    <button class="premium" data-go="2" data-action="next"><span>${gem}<b>深度优化</b></span><strong>${sample.deep}</strong><em>去补充 ${icon('arrow',17)}</em></button>
-
-    <div class="actions"><button class="square prev" data-go="0" aria-label="上一步">${icon('back',21)}</button><button class="skip" data-go="3">${state.extra.some(Boolean)?'保留已补充内容，去定稿':state.selected.some(Boolean)?'用所选建议定稿':'保留原稿，去定稿'}</button></div></div>`;
+    <button class="premium" data-go="2" data-action="next"><span>${gem}<b>深度优化</b></span><strong>${sample.deep}</strong>
+      ${sample.topics[shown].answer?`<small>首页示例用到了第 ${shown+1} 条回答</small>`:''}<em>${extra?'已补充 '+extra+' 条':'试试追问'} ${icon('arrow',17)}</em></button>
+    <div class="actions"><button class="square prev" data-go="0" aria-label="上一步">${icon('back',21)}</button><button class="skip" data-go="3">${extra?'带上补充内容去定稿':count?'用所选建议定稿':'保留原稿去定稿'}</button></div></div>`;
 }
 function deep() {
-  return `<div class="inside">${heading(`<span class="rose">${gem}深度优化</span>`,`${sample.availability?"哪些细节能说明"+sample.name+"具体做了什么？":"哪些信息能说明"+sample.name+"的判断和成果？"}`)}
-    <div class="row"><strong>已补充 ${state.extra.filter(Boolean).length} / 2</strong><small>虚构回答</small></div>
+  const count=state.extra.filter(Boolean).length;
+  return `<div class="inside">${heading(`<span class="rose">${gem}深度优化</span>`,'选择想写进简历的回答，随时可以取消。')}
+    <div class="row"><strong role="status">已补充 ${count} / 2</strong><small>虚构回答</small></div>
     ${sample.topics.slice(0,2).map((t,i)=>choice(i,t.question,t.answer,true)).join('')}
-    <p class="explainer">${state.extra.some(Boolean)?'已按所选回答更新简历，展开可对比改动。':'点 ＋ 采用示例回答，也可以跳过。'}</p>
-    ${actions(state.extra.some(Boolean)?'查看定稿':'跳过，直接定稿')}</div>`;
+    ${actions(count?'查看定稿':'跳过追问，直接定稿')}</div>`;
+}
+// A manual draft belongs to the exact choices it was edited against.
+function rememberVersion() {
+  state.versions=state.versions.filter(id=>id!==key());
+  if(manual()!==undefined || state.pending[key()]!==undefined)state.versions.unshift(key());
+}
+function versions() {
+  const alternatives=state.versions.filter(id=>id!==key());
+  if(!alternatives.length)return '';
+  const link=id=>{
+    const saved=state.edits[id]!==undefined;
+    const labels=bits=>Array.from(bits,(v,i)=>v==='1'?i+1:null).filter(Boolean).join('、')||'无';
+    return `<button data-action="restore" data-version="${id}"><span>${saved?'恢复手改版':'找回草稿'}</span><small>建议 ${labels(id.slice(0,3))} · 回答 ${labels(id.slice(3))}</small></button>`;
+  };
+  return `<div class="versions"><p>${manual()!==undefined?'当前显示这组选择的手改版。':'当前定稿未合入其他选择下的手动修改。'}</p>
+    ${link(alternatives[0])}
+    ${alternatives.length>1?`<details><summary>其他版本（${alternatives.length-1}）${icon('down',15)}</summary>${alternatives.slice(1).map(link).join('')}</details>`:''}
+  </div>`;
 }
 function done() {
-  const edited = manual()!==undefined;
-  return `<div class="inside"><div class="complete">${icon('check',27)}</div>
-     ${heading('简历已整理好',sample.name+' · '+sample.role)}
-     <div class="summary"><h2>${edited?'改稿记录':'本次改动'}</h2>
-     ${[...sample.topics.map((p,i)=>state.selected[i]&&p.change),...sample.topics.map((p,i)=>state.extra[i]&&p.summary),edited&&'已手动编辑'].filter(Boolean).map(t=>`<p>${icon('check',16)}${t}</p>`).join('')||'<p>保留原稿</p>'}</div>
-     <div class="pair"><button data-action="edit">${icon('edit')}编辑定稿</button><button data-action="copy">${icon('copy')}复制全文</button></div>
+  const edited=manual()!==undefined;
+  const count=state.selected.filter(Boolean).length;
+  const extra=state.extra.filter(Boolean).length;
+  const notes=[...sample.topics.map((p,i)=>state.selected[i]&&p.change),...sample.topics.map((p,i)=>state.extra[i]&&p.summary),edited&&'已手动编辑'].filter(Boolean);
+  return `<div class="inside">
+     ${heading('确认定稿',sample.name+' · '+sample.role)}
+     ${notes.length?`<details class="summary"><summary>采用 ${count} 条建议 · 补充 ${extra} 条回答${edited?' · 已编辑':''}${icon('down',16)}</summary>
+     ${notes.map(t=>`<p>${icon('check',16)}${t}</p>`).join('')}</details>`:'<p class="unchanged">已保留原稿</p>'}
+     ${versions()}
+     <div id="inline-paper"></div>
+     <p id="draft-note" ${state.pending[key()]===undefined?'hidden':''}>有未保存的修改。复制和下载只包含已确认的内容。</p>
+     <div class="pair"><button data-action="edit">${icon('edit')}${state.pending[key()]!==undefined?'继续编辑':'编辑定稿'}</button><button data-action="copy">${icon('copy')}复制全文</button></div>
      ${actions('下载 PDF','download','pdf')}
-     <div class="finish-links"><button data-action="reset">${icon('redo',16)}重新体验</button><button data-action="switch">${icon('layers',16)}换个岗位</button></div>
-     ${edited?'<p class="hint">手改内容仅随当前组合保留，刷新后清空。</p>':''}</div>`;
+     <p class="hint">复制和下载均使用定稿 · 刷新后清空修改</p>
+     <div class="finish-links"><button data-action="switch">${icon('layers',16)}换个岗位</button><button data-action="share">${icon('share',16)}分享示例</button><button data-action="reset">${icon('redo',16)}重新体验</button></div>
+     </div>`;
 }
 
 // The home preview reads the same passages as the workspace without changing its choices.
@@ -180,10 +219,10 @@ function showCase(index) {
   const before=passage(index,0);
   const after=passage(index,2,choice);
   $('#changes').innerHTML=`<div class="requirement"><b>JD</b><span>${topic.duty}</span></div>
-    <div class="snippet before"><b>原稿</b><p>${typeset(before)}</p></div>
-    <div class="snippet after"><b>${icon('star',17)}优化后${topic.answer?'<button data-action="basis">查看依据</button>':''}</b>
+    <div class="snippet before"><b>原稿<button data-action="raw">查看完整原稿</button></b><p>${typeset(before)}</p></div>
+    <div class="snippet after"><b>${icon('star',17)}${topic.answer?'深度优化后':'免费改写后'}${topic.answer?'<button data-action="basis">查看依据</button>':''}</b>
     <p>${after.split(topic.highlight).map(typeset).join(`<mark>${typeset(topic.highlight)}</mark>`)}</p></div>`;
-  $('#case-dots').querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',i===index));
+  $('#case-number').textContent=`改写示例 ${index+1} / ${sample.topics.length}`;
 }
 
 function refreshHome() {
@@ -200,10 +239,9 @@ function refreshHome() {
   });
   $('#profile').textContent=sample.name+'  /  '+(internship?'实习简历':'正职简历');
   $('.case-head strong').textContent=sample.role;
-  $('#case-dots').innerHTML=sample.topics.map((t,i)=>`<button aria-label="${t.title}" data-action="example" data-case="${i}"></button>`).join('');
   showCase(shown);
-  $('[data-action="start"]').innerHTML=(started?'继续体验':'体验这份简历')+icon('arrow',20);
-  $('#entry-note').textContent=started?`${sample.name} · 已保留「${steps[step]}」的进度`:entryNote;
+  $('[data-action="start"]').innerHTML=(started?'继续'+steps[step]:'体验这份简历')+icon('arrow',20);
+  $('#entry-note').textContent=started?`${sample.name} · 本页已保留上次的选择`:entryNote;
 }
 function jobDescription() {
   dialog(sample.role,`<div class="job">
@@ -218,9 +256,9 @@ function jobDescription() {
 
 function setupHome() {
   document.querySelectorAll('.modes button').forEach((b,i)=>b.insertAdjacentHTML('afterbegin',icon(i?'work':'school',21)));
-  $('[data-action="cycle"]').insertAdjacentHTML('afterbegin',icon('redo',16));
+  $('[data-action="cycle"]').insertAdjacentHTML('beforeend',icon('arrow',16));
   $('#landing [data-action="jd"]').insertAdjacentHTML('beforeend',icon('file',15));
-  $('.editor-link').insertAdjacentHTML('afterbegin',icon('file',18));
+  $('[data-action=previous]').insertAdjacentHTML('afterbegin',icon('back',16));
 }
 function showHome(push=true) {
   if(push && history.state?.step!==null)history.pushState({step:null,id:sample.id},'',caseLink());
@@ -236,18 +274,29 @@ function showHome(push=true) {
 
 function render() {
   document.body.dataset.step = step;
-  $('#steps').innerHTML = steps.map((label,i)=>`<button data-go="${i}" ${step===i?'aria-current="step"':''} class="${step>i?'past':''}"><span>${step>i?icon('check',15):i+1}</span>${label}</button>`).join('');
+  $('#steps').innerHTML = steps.map((label,i)=>`<button data-go="${i}" ${step===i?'aria-current="step"':''} class="${state.visited.includes(i)&&step!==i?'past':''}"><span>${state.visited.includes(i)&&step!==i?icon('check',15):i+1}</span>${label}</button>`).join('');
   $('.peek').textContent=['查看原稿','预览改稿','预览改稿','查看定稿'][step];
+  if($('#inline-paper'))$('#workbench').prepend($('#paper'));
   preview();
   $('#controls').innerHTML = (step?`<div class="job-strip"><strong>${sample.role}</strong><button class="text" data-action="jd">完整 JD ${icon('file',16)}</button></div>`:'')+[target,advice,deep,done][step]();
+  positionPaper();
+  if(step===1||step===2){
+    document.querySelectorAll('.choice details').forEach((d,i)=>{
+      d.ontoggle=()=>{if(d.isConnected)state.open[step][i]=d.open;};
+    });
+  }
 }
 function go(to,push=true) {
   started=true;
   $('#workbench').hidden=false;
   $('#landing').hidden=true;
   $('#steps').hidden=false;
-  if(to===3 && step!==3 && push) returnStep=step;
-  step=to; original=false; focus=-1;
+  if(to===3 && step!==3 && push) returnStep=step===0?2:step;
+  step=to; original=false; focus=to===0?shown:-1;
+  if(!state.visited.includes(to)){
+    state.visited.push(to);
+    if(to===1)state.open[1]=sample.topics.map((_,i)=>i===shown);
+  }
   if(push && history.state?.step!==to)history.pushState({step,returnStep,id:sample.id},'','#'+['role','suggestions','details','finish'][step]);
   render();
   window.scrollTo(0,0);
@@ -260,7 +309,10 @@ function say(message) {
 function dialog(title,body,wide=false) {
   modal.className=wide?'wide':'';
   modal.innerHTML=`<header><h2 id="modal-title">${title}</h2><button class="square" data-action="close" aria-label="关闭">${icon('close',21)}</button></header><div class="dialog-body">${body}</div>`;
-  if(!modal.open)modal.showModal();
+  if(!modal.open){
+    history.pushState({...history.state,overlay:true},'',location.href);
+    modal.showModal();
+  }
   modal.scrollTop=0;
 }
 async function copy(text,message) {
@@ -273,11 +325,13 @@ async function copy(text,message) {
 async function pdf(button) {
   button.disabled=true;button.textContent='正在排版…';
   try {
-    const text=output();
+    const text=output(), filename=`${sample.name}-${sample.role}.pdf`;
     const {makePDF} = await import('./export.js');
-    const url=URL.createObjectURL(await makePDF(text));
+    const blob=await makePDF(text);
+    if(!button.isConnected || modal.open || !$('#landing').hidden)return;
+    const url=URL.createObjectURL(blob);
     const a=document.createElement('a');
-    a.href=url;a.download=`${sample.name}-${sample.role}.pdf`;a.textContent='打开 PDF';a.target='_blank';a.rel='noopener';
+    a.href=url;a.download=filename;a.textContent='打开 PDF';a.target='_blank';a.rel='noopener';
     dialog('PDF 已准备好','<p>如果浏览器没有开始下载，请点下方链接。在手机上也可以打开文档后选择「存储到文件」。</p>');
     a.className='primary';$('.dialog-body').append(a);a.click();
     a.removeAttribute('download');
@@ -293,7 +347,7 @@ function interact(action,button) {
     case 'close': modal.close();break;
     case 'home':showHome();break;
     case 'start':go(step);break;
-    case 'switch':showHome();$('#roles [aria-pressed=true]').focus({preventScroll:true});break;
+    case 'switch':showHome();$('.modes').scrollIntoView({block:'center'});$('#roles [aria-pressed=true]').focus({preventScroll:true});break;
     case 'mode':
     case 'role': {
       const next=action==='mode'?cases.find(c=>c.track===sample.track && !!c.availability===(button.dataset.mode==='intern')).id:button.dataset.role;
@@ -301,7 +355,13 @@ function interact(action,button) {
       history.replaceState({step:null,id:sample.id},'',caseLink());
       refreshHome();break;
     }
-    case 'cycle':showCase((shown+1)%sample.topics.length);break;
+    case 'previous':case 'cycle': {
+      const y=button.getBoundingClientRect().top;
+      showCase((shown+(action==='cycle'?1:-1)+sample.topics.length)%sample.topics.length);
+      const delta=button.getBoundingClientRect().top-y;
+      if(delta && $('.case-head').getBoundingClientRect().top<0)window.scrollBy(0,delta);
+      break;
+    }
     case 'basis':{
       const topic=sample.topics[shown];
       dialog('这处改写的依据',`<div class="job"><small>虚构示例</small><h3>原稿</h3><p>${topic.raw}</p>
@@ -309,7 +369,7 @@ function interact(action,button) {
         <h3>写进简历</h3><p>${topic.refined||topic.rewrite+topic.result}</p>
         ${topic.evidence?'<h3>实验记录 · 留作面试准备</h3><p>'+topic.evidence+'</p>':''}<button class="primary" data-action="close">返回示例</button></div>`);break;
     }
-    case 'example':showCase(Number(button.dataset.case));break;
+
     case 'next': go(step+1);break;
     case 'orig': case 'now': original=action==='orig';preview();$(`[data-action="${action}"]`).focus({preventScroll:true});break;
     case 'peek': dialog($('.peek').textContent,sheet(step),true);break;
@@ -321,16 +381,38 @@ function interact(action,button) {
     case 'about':dialog('关于这次体验','<p>人物、公司、岗位说明和数据均为虚构。修改建议和追问使用预先写好的内容，选择不同，定稿也会不同。体验不调用生成服务，不收费。</p><p>修改只保留在当前页面，刷新前请先下载 PDF。</p>');break;
     case 'all':state.selected.fill(!state.selected.every(Boolean));original=false;render();$('[data-action="all"]').focus({preventScroll:true});break;
     case 'copy':copy(output(),'定稿全文已复制');break;
-    case 'edit':dialog('编辑定稿',`<p>手改内容保留在这组选择下。返回改选时会切换版本，选回这一组即可找回。</p><textarea aria-label="定稿全文" maxlength="4000" spellcheck="false">${safe(output())}</textarea><button data-action="save" class="primary">保存修改</button>`,true);break;
+    case 'restore': {
+      const id=button.dataset.version;
+      if(!state.versions.includes(id))return;
+      const flags=Array.from(id,v=>v==='1');
+      state.selected=flags.slice(0,3);
+      state.extra=flags.slice(3);
+      original=false;
+      render();
+      window.scrollTo(0,0);
+      if(manual()===undefined)interact('edit');
+      else say('已恢复手改版和对应选择');
+      break;
+    }
+    case 'edit':dialog('编辑定稿',`<p>保存后才会更新定稿。修改与当前选择一起保留，刷新后清空。</p><textarea aria-label="定稿全文" maxlength="4000" spellcheck="false">${safe(state.pending[key()]??output())}</textarea><button data-action="save" class="primary">保存修改</button>`,true);
+      $('dialog textarea').oninput=e=>{
+        e.target.setCustomValidity('');
+        if(e.target.value===output())delete state.pending[key()];
+        else state.pending[key()]=e.target.value;
+        rememberVersion();
+      };break;
     case 'save': {
       const area=$('dialog textarea'), value=area.value.trim();
-      if(!value){area.setCustomValidity('请保留简历正文');area.reportValidity();area.oninput=()=>area.setCustomValidity('');return;}
+      if(!value){area.setCustomValidity('请保留简历正文');area.reportValidity();return;}
+      delete state.pending[key()];
       if(value===lines(3))delete state.edits[key()];else state.edits[key()]=value;
+      rememberVersion();
       modal.close(); original=false;render();say('定稿已更新');break;
     }
     case 'pdf':pdf(button);break;
     case 'reset':dialog('重新体验？','<p>将清空当前岗位的选择和手动修改，其他岗位不受影响。需要保留时，请先下载 PDF。</p><button class="primary" data-action="again">确认重来</button>');break;
-    case 'again':modal.close();state=clean();returnStep=2;go(0);break;
+    case 'again':history.replaceState({...history.state,overlay:false},'',location.href);
+      modal.close();state=clean();shown=0;returnStep=2;go(0);break;
   }
 }
 document.addEventListener('click',e=>{
@@ -340,6 +422,7 @@ document.addEventListener('click',e=>{
   if(action==='home')e.preventDefault();
   if(to!==undefined){e.preventDefault();go(+to);return;}
   if(match!==undefined || toggle!==undefined) {
+    const top=button.getBoundingClientRect().top;
     const opened=[...document.querySelectorAll('.choice details')].map(d=>d.open);
     if(match!==undefined)focus=focus===+match?-1:+match;
     else {
@@ -348,16 +431,33 @@ document.addEventListener('click',e=>{
     }
     render();
     document.querySelectorAll('.choice details').forEach((d,i)=>d.open=opened[i]);
-    $(match!==undefined?`[data-match="${match}"]`:`[data-toggle="${toggle}"]`).focus({preventScroll:true});
+    const current=$(match!==undefined?`[data-match="${match}"]`:`[data-toggle="${toggle}"]`);
+    current.focus({preventScroll:true});
+    if(match!==undefined)window.scrollBy(0,current.getBoundingClientRect().top-top);
     return;
   }
   interact(action,button);
+});
+// Let browser Back dismiss the top layer without leaving the current example.
+history.scrollRestoration='manual';
+modal.addEventListener('close',()=>{
+  if(history.state?.overlay && !modal.open)history.back();
+  if(!$('#workbench').hidden && $('#inline-paper') && $('[data-action=save]')){
+    const pending=state.pending[key()]!==undefined;
+    $('#draft-note').hidden=!pending;
+    $('[data-action=edit]').innerHTML=icon('edit')+(pending?'继续编辑':'编辑定稿');
+    if(pending)say('草稿未保存，可继续编辑');
+  }
 });
 const fromEditor=location.hash==='#start';
 selectRole(new URLSearchParams(location.search).get('case'));
 history.replaceState({step:null,id:sample.id},'',caseLink());
 window.addEventListener('popstate',e=>{
+  if(e.state?.overlay){
+    history.replaceState({...e.state,overlay:false},'',location.href);
+  }
   if(modal.open)modal.close();
+  if(e.state?.id===sample.id && e.state.step===($('#landing').hidden?step:null))return;
   selectRole(e.state?.id);
   if(e.state?.step==null)showHome(false);
   else {returnStep=e.state.returnStep??2;go(e.state.step,false);}

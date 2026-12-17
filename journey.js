@@ -1,4 +1,4 @@
-import {cases} from './cases.js?v=8';
+import {cases} from './cases.js?v=9';
 const $ = selector => document.querySelector(selector);
 const safe = text => String(text).replace(/[&<>"']/g,c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 // Keep quantities and short search terms together without changing copy or PDF text.
@@ -25,7 +25,11 @@ const icon = (name,size=18) => `<svg width="${size}" height="${size}" viewBox="0
 const gem = '<img class="gem" src="assets/diamond-peach.svg" width="23" height="23" alt="">';
 const steps = ['岗位对照','修改建议','深度优化','定稿导出'];
 
-const clean = () => ({selected:[true,true,true], extra:[false,false], edits:{}, pending:{}, versions:[], open:{1:[true,false,false],2:[false,false]}, visited:[]});
+// Index by experience throughout, including optional follow-up answers.
+const clean = () => ({
+  selected:sample.topics.map(()=>true), extra:sample.topics.map(()=>false),
+  edits:{}, pending:{}, versions:[], open:{1:[],2:[]}, visited:[]
+});
 const sessions = new Map();
 let sample,state,started,step,returnStep,headings;
 let focus=-1,original=false,timer,shown=0;
@@ -55,20 +59,19 @@ function selectRole(id) {
 }
 // Only the fictional resume and opted-in answers can supply text to the PDF.
 function compose(stage,selection=state) {
-  const intro=sample.availability && stage>0 && selection.selected[2] ? sample.topics[2].rewrite : '';
+  const intro=sample.availability?.display || '';
   const rows=sample.topics.map((topic,i)=>{
     const base=stage>0 && selection.selected[i]?topic.rewrite:topic.raw;
     const addition=stage>=2 && selection.extra[i]?topic.result:'';
     // A selected answer can tighten the free rewrite. Keep the raw line intact if the rewrite was declined.
     return [i,addition && selection.selected[i] && topic.refined ? topic.refined : base+addition];
   });
-  const education=sample.availability?[rows.pop()]:[];
   const project=sample.project;
   return {intro,parts:[
     {title:headings[0],line:sample.experience,date:sample.period,rows},
     ...(project ? [{title:'项目经历',line:project.name,date:project.period,rows:project.lines.map(line=>[-1,line])}] : []),
     {title:headings[1],rows:[[-1,sample.more]]},
-    {title:headings[2],line:sample.education,date:sample.graduation,rows:intro?[]:education},
+    {title:headings[2],line:sample.education,date:sample.graduation,rows:[]},
     {title:headings[3],rows:[[-1,sample.skills]]}
   ]};
 }
@@ -79,7 +82,6 @@ function lines(stage) {
 function output() { return manual() ?? lines(3); }
 function passage(i,stage,selection=state) {
   const doc = compose(stage,selection);
-  if(i===2 && doc.intro)return doc.intro;
   return doc.parts.flatMap(p=>p.rows.filter(r=>r[0]===i).map(r=>r[1])).join('\n');
 }
 function highlight(i,str,stage) {
@@ -99,7 +101,7 @@ function sheet(stage) {
   }
   const {intro,parts} = compose(stage);
   return `<article><div class="name">${sample.name}</div>
-    <div class="bio">${sample.bio}${intro?`<span>${highlight(2,intro,stage)}</span>`:''}</div>
+    <div class="bio">${sample.bio}${intro?`<span>${typeset(intro)}</span>`:''}</div>
     ${parts.map(p=>`<section><h3>${p.title}</h3>
       ${p.line?`<div class="organization"><strong>${p.line}</strong><time>${p.date}</time></div>`:''}
       ${p.rows.map(([i,text])=>`<p>${highlight(i,text,stage)}</p>`).join('')}</section>`).join('')}</article>`;
@@ -125,7 +127,7 @@ function target() {
     <div class="inside"><div class="row"><h2>岗位看重什么</h2><button class="text" data-action="jd">完整 JD ${icon('file',16)}</button></div>
     <div class="matches">${sample.topics.map(({title,duty},i)=>`
       <button class="match t${i}" aria-expanded="${focus===i}" data-match="${i}">
-        <span class="tile">${icon(['search','layers',sample.availability?'calendar':'work'][i],20)}</span>
+        <span class="tile">${icon(['search','layers','work'][i],20)}</span>
         <span><strong>${title}</strong><span class="desc">${duty}</span></span>${icon('down',16)}
         ${focus===i?`<span class="quote">简历原文<br>${typeset(passage(i,0))}</span>`:''}
       </button>`).join('')}</div>
@@ -159,7 +161,7 @@ function advice() {
   const count=state.selected.filter(Boolean).length;
   const extra=state.extra.filter(Boolean).length;
   return `<div class="inside">${heading('免费修改建议','默认采用全部建议，点「已采用」可恢复原文。')}
-    <div class="row"><strong role="status">已采用 ${count} / 3</strong><button data-action="all" class="text">${count===3?'取消全选':'全部采用'}</button></div>
+    <div class="row"><strong role="status">已采用 ${count} / ${state.selected.length}</strong><button data-action="all" class="text">${count===state.selected.length?'取消全选':'全部采用'}</button></div>
     ${sample.topics.map((p,i)=>choice(i,p.change,p.why)).join('')}
     <button class="premium" data-go="2" data-action="next"><span>${gem}<b>深度优化</b></span><strong>${sample.deep}</strong>
       ${sample.topics[shown].answer?`<small>首页示例用到了第 ${shown+1} 条回答</small>`:''}<em>${extra?'已补充 '+extra+' 条':'试试追问'} ${icon('arrow',17)}</em></button>
@@ -167,9 +169,10 @@ function advice() {
 }
 function deep() {
   const count=state.extra.filter(Boolean).length;
+  const questions=sample.topics.flatMap((t,i)=>t.answer?[choice(i,t.question,t.answer,true)]:[]);
   return `<div class="inside">${heading(`<span class="rose">${gem}深度优化</span>`,'选择想写进简历的回答，随时可以取消。')}
-    <div class="row"><strong role="status">已补充 ${count} / 2</strong><small>虚构回答</small></div>
-    ${sample.topics.slice(0,2).map((t,i)=>choice(i,t.question,t.answer,true)).join('')}
+    <div class="row"><strong role="status">已补充 ${count} / ${questions.length}</strong><small>虚构回答</small></div>
+    ${questions.join('')}
     ${actions(count?'查看定稿':'跳过追问，直接定稿')}</div>`;
 }
 // A manual draft belongs to the exact choices it was edited against.
@@ -183,7 +186,7 @@ function versions() {
   const link=id=>{
     const saved=state.edits[id]!==undefined;
     const labels=bits=>Array.from(bits,(v,i)=>v==='1'?i+1:null).filter(Boolean).join('、')||'无';
-    return `<button data-action="restore" data-version="${id}"><span>${saved?'恢复手改版':'找回草稿'}</span><small>建议 ${labels(id.slice(0,3))} · 回答 ${labels(id.slice(3))}</small></button>`;
+    return `<button data-action="restore" data-version="${id}"><span>${saved?'恢复手改版':'找回草稿'}</span><small>建议 ${labels(id.slice(0,state.selected.length))} · 回答 ${labels(id.slice(state.selected.length))}</small></button>`;
   };
   return `<div class="versions"><p>${manual()!==undefined?'当前显示这组选择的手改版。':'当前定稿未合入其他选择下的手动修改。'}</p>
     ${link(alternatives[0])}
@@ -248,8 +251,8 @@ function jobDescription() {
     <div class="job-meta"><small>虚构 JD</small>${sample.job}</div>
     <p>${sample.context}</p>
     <h3>岗位职责</h3>
-    ${sample.topics.filter((_,i)=>!sample.availability||i!==2).map((t,i)=>`<section class="t${i}"><strong>${t.duty}</strong><p>${t.detail}</p></section>`).join('')}
-    <h3>任职要求</h3><ul>${(sample.availability?[...sample.requirements,sample.topics[2].duty]:sample.requirements).map(t=>`<li>${t}</li>`).join('')}</ul>
+    ${sample.topics.map((t,i)=>`<section class="t${i}"><strong>${t.duty}</strong><p>${t.detail}</p></section>`).join('')}
+    <h3>任职要求</h3><ul>${(sample.availability?[...sample.requirements,sample.availability.requirement]:sample.requirements).map(t=>`<li>${t}</li>`).join('')}</ul>
     <button class="primary" data-action="close">返回${$('#landing').hidden?'简历':'示例'}</button>
   </div>`,true);
 }
@@ -365,7 +368,7 @@ function interact(action,button) {
     case 'basis':{
       const topic=sample.topics[shown];
       dialog('这处改写的依据',`<div class="job"><small>虚构示例</small><h3>原稿</h3><p>${topic.raw}</p>
-        <h3>追问</h3><p>${topic.question}</p><h3>${sample.name}的回答</h3><p>${topic.answer}</p>
+        <h3>免费改写</h3><p>${topic.rewrite}</p><h3>追问</h3><p>${topic.question}</p><h3>${sample.name}的回答</h3><p>${topic.answer}</p>
         <h3>写进简历</h3><p>${topic.refined||topic.rewrite+topic.result}</p>
         ${topic.evidence?'<h3>实验记录 · 留作面试准备</h3><p>'+topic.evidence+'</p>':''}<button class="primary" data-action="close">返回示例</button></div>`);break;
     }
@@ -385,8 +388,9 @@ function interact(action,button) {
       const id=button.dataset.version;
       if(!state.versions.includes(id))return;
       const flags=Array.from(id,v=>v==='1');
-      state.selected=flags.slice(0,3);
-      state.extra=flags.slice(3);
+      const split=sample.topics.length;
+      state.selected=flags.slice(0,split);
+      state.extra=flags.slice(split);
       original=false;
       render();
       window.scrollTo(0,0);

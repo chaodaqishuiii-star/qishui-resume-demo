@@ -2,7 +2,19 @@ import {cases} from './cases.js?v=10';
 const $ = selector => document.querySelector(selector);
 const safe = text => String(text).replace(/[&<>"']/g,c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 // Keep quantities and short search terms together without changing copy or PDF text.
-const typeset = text => safe(text).replace(/\d[\d,]*(?:\.\d+)?(?:%| (?:万(?:条|人)?|个百分点|个月|小时|ms|QPS|条|天|个|组|次|人|篇|轮|笔|家|名|位|周|分钟))|“[^”]{1,8}”|实习|正职|投递|补入|复查表|别称|A\/B 实验/g,part=>'<span class="phrase">'+part+'</span>');
+// Let short Chinese words wrap as units where the browser has a dictionary.
+const dictionary = typeof globalThis.Intl?.Segmenter==='function' ? new Intl.Segmenter('zh-CN',{granularity:'word'}) : null;
+const keepTogether = /(\d[\d,]*(?:\.\d+)?(?:%| (?:万(?:条|人)?|个百分点|个月|小时|ms|QPS|条|天|个|组|次|人|篇|轮|笔|家|名|位|周|分钟))|“[^”]{1,8}”|实习|正职|投递|补入|复查表|搜索词|别称|导入|引导页|下载入口|数据透视表|试用录屏|操作录屏|选文件|课表|面试|实验组|对照组|告警|推荐算法|A\/B 实验|发现|选择|文件|原型|邀请|遇到|困难|设计|截图|导出|按钮|位置|新生|整理|录屏|测试)/g;
+const phrase = part => `<span class="phrase">${safe(part)}</span>`;
+function typeset(text) {
+  return text.split(keepTogether).map((part,index)=>{
+    if(index%2)return phrase(part);
+    if(!dictionary || part.length<2)return safe(part);
+    return Array.from(dictionary.segment(part),({segment,isWordLike})=>
+      isWordLike && segment.length>1 && segment.length<=6 ? phrase(segment) : safe(segment)
+    ).join('');
+  }).join('');
+}
 const paths = {
   arrow:'M4 12h16m-6-6 6 6-6 6', back:'M20 12H4m6-6-6 6 6 6', down:'m6 9 6 6 6-6',
   check:'m4 12 5 5L20 6', plus:'M5 12h14M12 5v14', close:'m6 6 12 12M18 6 6 18',
@@ -23,6 +35,7 @@ const paths = {
 };
 const icon = (name,size=18) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[name]}"/></svg>`;
 const steps = ['选写法','补细节','定稿导出'];
+const stepArt = Array.from(document.querySelectorAll('.tour img'),img=>img.outerHTML);
 
 // Index by experience throughout, including optional follow-up answers.
 const clean = () => ({
@@ -114,8 +127,17 @@ function toolbar() {
 function preview() {
   $('#paper').innerHTML = toolbar()+sheet(original?0:step);
 }
-function heading(title,subtitle) {
-  return `<div class="heading"><h1>${title}</h1><p>${subtitle}</p></div>`;
+function workHeading() {
+  const title=['选一句写进简历','勾选想补充的细节','确认定稿'][step-1];
+  return `<header class="work-head">
+    <button data-action="jd" aria-label="查看${sample.role}职位详情">
+      ${sample.name} · ${sample.role} <span>JD ${icon('file',13)}</span>
+    </button>
+    <div class="row"><h1 id="question">${title}</h1>
+      ${step===1?`<span class="index">${state.cursor+1} / ${state.order.length}</span>`:''}
+    </div>
+    <img src="assets/kitten.jpg" alt=""><i></i><i></i>
+  </header>`;
 }
 function actions(label,symbol='arrow',action='next') {
   return `<div class="actions">${step?`<button class="square prev" data-go="${step===3?returnStep:step-1}" aria-label="上一步">${icon('back',21)}</button>`:''}
@@ -126,11 +148,10 @@ function advice() {
   const last=state.cursor===state.order.length-1;
   const option=(rewrite,label,text)=>`<label class="version">
     <input type="radio" name="writing" value="${rewrite?'rewrite':'raw'}" ${state.selected[i]===rewrite?'checked':''}>
-    <span><strong>${label}</strong>${typeset(text)}</span>
+    <span><strong>${icon(rewrite?'star':'file',17)}${label}</strong>${typeset(text)}</span>
   </label>`;
   return `<div class="inside decision">
-    <div class="row"><h1 id="question">选一个版本写进简历</h1><span class="index">${state.cursor+1} / ${state.order.length}</span></div>
-    <div class="criterion"><b>岗位要求</b><span>${typeset(topic.duty)}</span></div>
+    <div class="criterion"><b>岗位要求</b><span>${topic.duty.match(/[^，]+，?/g).map(part=>`<span>${typeset(part)}</span>`).join('')}</span></div>
     <div role="radiogroup" aria-labelledby="question" class="versions-pair">
       ${option(false,'原句',topic.raw)}
       ${option(true,'建议改写',topic.rewrite)}
@@ -161,7 +182,6 @@ function deep() {
     </section>`;
   });
   return `<div class="inside decision">
-    <h1>勾选想补充的细节</h1>
     <p class="guide">勾选后，回答中的细节会融入简历。也可以跳过。</p>
     ${questions.join('')}
     ${actions(state.extra.some(Boolean)?'查看定稿':'跳过，直接定稿')}</div>`;
@@ -193,7 +213,6 @@ function done() {
   const notes=[...state.order.map(i=>state.selected[i]&&sample.topics[i].change),...state.order.map(i=>state.extra[i]&&sample.topics[i].summary),edited&&'已手动编辑'].filter(Boolean);
   const unseen=state.selected.filter(v=>v===null).length;
   return `<div class="inside">
-     <h1>确认定稿</h1>
      ${notes.length?`<details class="summary"><summary>采用 ${count} 条建议 · 补充 ${extra} 条回答${edited?' · 已编辑':''}${icon('down',16)}</summary>
      ${notes.map(t=>`<p>${icon('check',16)}${t}</p>`).join('')}</details>`:'<p class="unchanged">已保留原稿</p>'}
      ${unseen && !edited?`<button class="review" data-action="review">还有 ${unseen} 处未核对 <b>继续核对 ${icon('arrow',16)}</b></button>`:''}
@@ -276,12 +295,13 @@ function render() {
   $('#steps').innerHTML=steps.map((label,index)=>{
     const i=index+1;
     const past=state.visited.includes(i) && i<step;
-    return `<button data-go="${i}" ${step===i?'aria-current="step"':''} class="${past?'past':''}"><span>${past?icon('check',15):i}</span>${label}</button>`;
+    const art=stepArt[index];
+    return `<button data-go="${i}" ${step===i?'aria-current="step"':''} aria-label="第 ${i} 步，${label}" class="${past?'past':''}">${past?icon('check',18):art}${label}</button>`;
   }).join('');
-  $('.peek').textContent='预览简历';
+  $('.peek').innerHTML=icon('file',16)+'预览简历';
   if($('#inline-paper'))$('#workbench').prepend($('#paper'));
   preview();
-  $('#controls').innerHTML=`<div class="job-strip"><strong>${sample.name} · ${sample.role}</strong><button class="text" data-action="jd">职位详情 ${icon('file',15)}</button></div>`+[advice,deep,done][step-1]();
+  $('#controls').innerHTML=workHeading()+[advice,deep,done][step-1]();
   positionPaper();
 }
 function go(to,push=true) {

@@ -6,14 +6,14 @@
   <meta name="theme-color" content="#f3f7fc">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
-  <meta name="description" content="从一份虚构简历开始，对照岗位挑选改法，补充经历细节，导出自己的版本。">
+  <meta name="description" content="选一份示例简历，逐句选择写法，补充经历细节，导出自己的版本。">
   <meta property="og:title" content="汽水简历 · 专注互联网求职的简历优化工具">
   <meta property="og:description" content="找实习或找正职，从产品、研发、算法和运营的 8 份示例简历中选一份，看看怎样改得更贴合岗位。">
   <title>汽水简历 · 专注互联网求职的简历优化工具</title>
   <link rel="icon" href="assets/kitten.jpg">
-  <link rel="stylesheet" href="journey.css?v=8">
-  <link rel="modulepreload" href="cases.js?v=9">
-  <script type="module" src="journey.js?v=9"></script>
+  <link rel="stylesheet" href="journey.css?v=10">
+  <link rel="modulepreload" href="cases.js?v=10">
+  <script type="module" src="journey.js?v=10"></script>
 </head>
 <body data-step="home" aria-busy="true">
   <header class="mast">
@@ -61,13 +61,11 @@
           <div id="entry-note">虚构案例 · 无需注册或上传简历</div>
         </div>
       </section>
-    <div role="group" class="tour" aria-label="直接体验改稿步骤">
-      <p>快速体验<span>可直接进入任一步</span></p>
-      <button data-go="0"><span class="art" aria-hidden="true"><img src="assets/lens.svg" alt=""></span><strong>岗位对照</strong><span>找到相关经历</span></button>
-      <button data-go="1"><span class="art" aria-hidden="true"><img src="assets/pencil.svg" alt=""></span><strong>修改建议</strong><span>对比前后写法</span></button>
-      <button data-go="2"><span class="art" aria-hidden="true"><img class="gem" src="assets/diamond-peach.svg" alt=""></span><strong>深度优化</strong><span>补充关键细节</span></button>
-      <button data-go="3"><span class="art" aria-hidden="true"><img src="assets/plane.svg" alt=""></span><strong>定稿导出</strong><span>编辑与下载</span></button>
-    </div>
+      <ol class="tour" aria-label="体验流程">
+        <li><img src="assets/pencil.svg" alt="">选写法</li>
+        <li><img src="assets/diamond-peach.svg" alt="">补细节</li>
+        <li><img src="assets/plane.svg" alt="">定稿导出</li>
+      </ol>
     </div>
   </main>
   <main id="workbench" hidden>
